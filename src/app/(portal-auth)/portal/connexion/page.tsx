@@ -23,6 +23,21 @@ export default async function PortalLoginPage({ searchParams }: { searchParams: 
       <div className="demo-form-actions"><form action="/auth/signout?scope=portal" method="post"><button className="button button--primary" type="submit">{t("Changer de compte", "Switch account")}</button></form><Link className="button button--secondary" href="/app">{t("Aller à mon espace propriétaire", "Go to my owner space")}</Link></div>
     </section></main>;
   }
+  // Lien direct refusé : message clair, jamais de redirection (même si un autre compte est connecté).
+  if (params.reason?.startsWith("direct-link-")) {
+    const message = params.reason === "direct-link-disabled"
+      ? t("Ce lien n’est plus actif. Demandez un nouveau lien à votre bailleur.", "This link is no longer active. Ask your landlord for a new link.")
+      : params.reason === "direct-link-signed-in"
+        ? t("Un autre compte KJORA est déjà connecté sur cet appareil. Ouvrez le lien dans une fenêtre de navigation privée, ou déconnectez-vous d’abord.", "Another KJORA account is already signed in on this device. Open the link in a private window, or sign out first.")
+        : params.reason === "direct-link-unavailable"
+          ? t("Le service est momentanément indisponible. Réessayez dans quelques instants en cliquant à nouveau sur le lien.", "The service is temporarily unavailable. Try again in a moment by clicking the link again.")
+          : t("Ce lien n’est plus valide : il a peut-être été remplacé par un nouveau. Demandez le lien à jour à votre bailleur.", "This link is no longer valid: it may have been replaced by a new one. Ask your landlord for the current link.");
+    return <main className="auth-page"><section className="auth-panel"><Link className="wordmark wordmark--auth" href="/">Kjora<span>.</span></Link>
+      <p className="eyebrow">{t("Espace locataire sécurisé", "Secure tenant space")}</p>
+      <h1>{t("Impossible d’ouvrir votre espace.", "Unable to open your space.")}</h1>
+      <p className="form-feedback form-feedback--error" role="alert">{message}</p>
+    </section></main>;
+  }
   if (signedIn) redirect(nextPath);
   return <main className="auth-page"><section className="auth-panel"><Link className="wordmark wordmark--auth" href="/">Kjora<span>.</span></Link><p className="eyebrow">{t("Espace locataire sécurisé", "Secure tenant space")}</p><h1>{t("Accédez à votre location.", "Access your lease.")}</h1><p className="auth-intro">{t("Votre accès reste actif. Pour votre sécurité, KJORA peut parfois vous demander de vous reconnecter.", "Your access remains active. For security, KJORA may occasionally ask you to sign in again.")}</p>{params.reason ? <p className="form-feedback form-feedback--error" role="alert">{params.reason === "portal-access-required" ? t("Cet accès portail n’est pas actif ou n’est plus autorisé.", "This portal access is not active or is no longer authorized.") : params.reason === "organization-unavailable" ? t("L’espace de votre bailleur est temporairement indisponible. Vos informations sont conservées ; contactez directement votre bailleur pour toute demande.", "Your landlord’s space is temporarily unavailable. Your information is kept; contact your landlord directly for any request.") : t("La session portail doit être vérifiée à nouveau avec votre email.", "The portal session must be verified again with your email.")}</p> : null}<PortalLoginForm language={language} nextPath={nextPath} /><p className="auth-footnote">{t("Une connexion réussie ne crée aucun Membership interne et ne donne accès qu’aux locations explicitement autorisées.", "A successful sign-in creates no internal Membership and only grants access to explicitly authorized leases.")}</p></section></main>;
 }

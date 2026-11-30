@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { requireActiveCapability } from "@/core/authorization/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { sendTenantPortalInvitationEmail } from "@/tenant-portal/invitation-email";
+import { buildPortalLinkToken, portalLinkSecret, portalLinkUrl } from "@/tenant-portal/direct-link-token";
 
 function sameOrigin(request: Request) {
   return isSameOrigin(request);
@@ -45,6 +46,41 @@ export async function POST(request: Request) {
   if (body?.action === "revoke" && typeof body.accessId === "string") {
     const result = await supabase.rpc("revoke_tenant_portal_access", { target_access_id: body.accessId });
     return result.error ? error("revocation_rejected", 400) : NextResponse.json({ ok: true });
+  }
+
+  // Lien direct (sans mot de passe) : créer / afficher, régénérer, désactiver, historique des ouvertures.
+  if (body?.action === "direct_link" && typeof body.tenantId === "string") {
+    const secret = portalLinkSecret(process.env);
+    if (!secret) return error("direct_link_unconfigured", 503);
+    const ensured = await supabase.rpc("ensure_tenant_portal_direct_link", { target_tenant_id: body.tenantId });
+    if (ensured.error || !ensured.data) return error(ensured.error?.message === "no_lease" ? "no_lease" : "direct_link_rejected", ensured.error?.message === "no_lease" ? 409 : 400);
+    const state = ensured.data as { accessId: string; generation: number; disabled: boolean; lastOpenedAt: string | null; openCount: number };
+    const url = portalLinkUrl(getPublicRequestOrigin(request), buildPortalLinkToken(secret, state.accessId, state.generation));
+    return NextResponse.json({ url, disabled: state.disabled, lastOpenedAt: state.lastOpenedAt, openCount: state.openCount });
+  }
+  if (body?.action === "direct_link_manage" && typeof body.tenantId === "string" && (body.mode === "rotate" || body.mode === "disable" || body.mode === "enable")) {
+    const secret = portalLinkSecret(process.env);
+    if (!secret) return error("direct_link_unconfigured", 503);
+    const managed = await supabase.rpc("manage_tenant_portal_direct_link", { target_tenant_id: body.tenantId, target_action: body.mode });
+    if (managed.error || !managed.data) return error("direct_link_rejected", 400);
+    const state = managed.data as { accessId: string; generation: number; disabled: boolean };
+    const url = portalLinkUrl(getPublicRequestOrigin(request), buildPortalLinkToken(secret, state.accessId, state.generation));
+    return NextResponse.json({ url, disabled: state.disabled });
+  }
+  if (body?.action === "direct_link_peek" && typeof body.tenantId === "string") {
+    const secret = portalLinkSecret(process.env);
+    if (!secret) return NextResponse.json({ url: null, configured: false });
+    const peeked = await supabase.rpc("get_tenant_portal_direct_link_state", { target_tenant_id: body.tenantId });
+    if (peeked.error) return error("direct_link_rejected", 400);
+    const state = peeked.data as { accessId: string; generation: number; disabled: boolean; lastOpenedAt: string | null; openCount: number } | null;
+    if (!state) return NextResponse.json({ url: null, configured: true });
+    const url = portalLinkUrl(getPublicRequestOrigin(request), buildPortalLinkToken(secret, state.accessId, state.generation));
+    return NextResponse.json({ url, configured: true, disabled: state.disabled, lastOpenedAt: state.lastOpenedAt, openCount: state.openCount });
+  }
+  if (body?.action === "direct_link_events" && typeof body.tenantId === "string") {
+    const events = await supabase.rpc("list_tenant_portal_direct_link_events", { target_tenant_id: body.tenantId, result_limit: 50 });
+    if (events.error) return error("direct_link_rejected", 400);
+    return NextResponse.json({ events: ((events.data ?? []) as { occurred_at: string; outcome: string; device: string | null }[]).map((row) => ({ occurredAt: row.occurred_at, outcome: row.outcome, device: row.device })) });
   }
   return error("invalid_action", 400);
 }
