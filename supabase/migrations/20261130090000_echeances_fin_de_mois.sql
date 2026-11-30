@@ -17,7 +17,7 @@ begin
     alter table public.leases
       add column generate_due_mode text not null default 'before_due' check (generate_due_mode in ('month_end', 'before_due')),
       add column generate_month_end_days smallint not null default 4 check (generate_month_end_days between 0 and 25);
-    update public.leases set generate_due_mode = 'month_end';
+    update public.leases set generate_due_mode = 'month_end' where status <> 'ended';
   end if;
 end
 $migration$;
