@@ -62,7 +62,7 @@ export function PaymentWhatsAppCard({ payment, methodLabel, phone, civility, rec
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const withPdf = receipt.state === "ready";
+  const withPdf = false; // le message renvoie vers le portail : aucune pièce jointe n'est promise
   const generated = buildPaymentReceiptMessage({
     tenantName: payment.tenantName, civility, unitLabel: payment.unitLabel, amountXaf: payment.amountXaf, paymentDate: payment.paymentDate, methodLabel,
     allocations: payment.allocations, creditCreatedXaf: payment.creditCreatedXaf, balanceAfterXaf: payment.balanceAfterXaf, withPdf, portalUrl,
@@ -72,18 +72,8 @@ export function PaymentWhatsAppCard({ payment, methodLabel, phone, civility, rec
   const whatsapp = normalized ? buildWhatsAppUrl(normalized, text) : null;
   const kindLabel = generated.kind === "settled" ? "Paiement qui solde le compte" : generated.kind === "partial" ? "Paiement partiel (acompte)" : "Paiement en avance (crédit)";
 
-  async function send() {
+  function send() {
     setInfo(null);
-    if (receipt.state === "ready" && typeof navigator.canShare === "function" && navigator.canShare({ files: [receipt.file] })) {
-      try { await navigator.share({ files: [receipt.file], text }); return; }
-      catch (error) { if ((error as { name?: string }).name === "AbortError") return; }
-    }
-    if (receipt.state === "ready") {
-      const url = URL.createObjectURL(receipt.file);
-      const link = document.createElement("a"); link.href = url; link.download = receipt.file.name; link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setInfo("Le reçu PDF vient d’être téléchargé : glissez-le dans la conversation WhatsApp qui s’ouvre, puis envoyez.");
-    }
     if (whatsapp) window.open(whatsapp, "_blank", "noopener,noreferrer");
   }
 
@@ -94,13 +84,11 @@ export function PaymentWhatsAppCard({ payment, methodLabel, phone, civility, rec
       <label className="field"><span>Message (modifiable)</span><textarea onChange={(event) => setEdited(event.target.value)} rows={7} value={text} /></label>
       <div className="demo-form-actions">
         <button className="button button--primary" disabled={receipt.state === "loading" || !whatsapp} onClick={() => void send()} type="button">
-          <MessageCircle aria-hidden="true" size={16} /> {receipt.state === "loading" ? "Préparation du reçu…" : withPdf ? "Envoyer sur WhatsApp avec le reçu PDF" : "Ouvrir WhatsApp"}
+          <MessageCircle aria-hidden="true" size={16} /> {"Envoyer sur WhatsApp"}
         </button>
         {edited !== null ? <button className="button button--secondary" onClick={() => setEdited(null)} type="button">Rétablir le message</button> : null}
       </div>
       {!whatsapp ? <p className="form-feedback" role="status">Pas de numéro WhatsApp reconnu pour ce locataire : ajoutez-le sur sa fiche.</p> : null}
-      {receipt.state === "none" ? <p className="muted-note">Le reçu PDF n’est pas encore prêt ou approuvé : le message part sans pièce jointe, avec le lien du portail.</p> : null}
-      {withPdf ? <p className="muted-note">Pièce jointe : {receipt.file.name}</p> : null}
       {info ? <p className="form-feedback" role="status">{info}</p> : null}
       <p className="muted-note">Rien n’est envoyé automatiquement : vous validez l’envoi dans WhatsApp. Le lien du portail ne fonctionne que si le locataire a un accès portail.</p>
     </Card>
