@@ -76,7 +76,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // silencieusement sa session.
   const current = await supabase.auth.getClaims();
   const currentUser = typeof current.data?.claims?.sub === "string" ? current.data.claims.sub : null;
-  if (currentUser && currentUser !== userId) return applyAuthState(refuse("direct-link-signed-in"));
+  if (currentUser && currentUser !== userId) {
+    // Le propriétaire (ou un autre locataire) peut choisir explicitement de se déconnecter pour ouvrir ce lien.
+    if (request.nextUrl.searchParams.get("switch") !== "1") return applyAuthState(refuse(`direct-link-signed-in&t=${encodeURIComponent(token)}`));
+    await supabase.auth.signOut({ scope: "local" });
+  }
 
   const generated = await admin.auth.admin.generateLink({ type: "magiclink", email });
   const hashedToken = generated.data?.properties?.hashed_token;
