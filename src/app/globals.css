@@ -5821,3 +5821,11 @@ html[data-embedded] .page-stack { max-width: none; }
 .contract-timeline li.is-current::before { border-color: var(--brand-gold, #c8892f); }
 .contract-timeline li:last-child { border-left-color: transparent; padding-bottom: 0; }
 .contract-timeline small { color: var(--text-muted); display: block; font-weight: 400; }
+
+/* Portail locataire : proposition d'installer l'application */
+.portal-install { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; background: #1F2D27; color: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); }
+.portal-install__text { display: grid; gap: 2px; flex: 1; font-size: 0.9rem; line-height: 1.35; }
+.portal-install__text span { opacity: 0.9; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.portal-install .button { flex: none; }
+.portal-install__close { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.12); color: inherit; cursor: pointer; }
+@media (max-width: 520px) { .portal-install { flex-wrap: wrap; } .portal-install__text { flex-basis: 100%; } }

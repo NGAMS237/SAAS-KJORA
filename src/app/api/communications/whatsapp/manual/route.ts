@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildManualWhatsAppMessage, buildWhatsAppUrl, normalizeManualWhatsAppContext } from "@/modules/communications/manual-whatsapp";
 import { UUID_PATTERN } from "@/modules/properties/model";
 import { getPublicRequestOrigin } from "@/core/routing/public-origin";
+import { buildPortalLinkToken, portalLinkSecret, portalLinkUrl } from "@/tenant-portal/direct-link-token";
 
 export const dynamic = "force-dynamic";
 const privateResponse = (body: unknown, init?: ResponseInit) => NextResponse.json(body, { ...init, headers: { ...init?.headers, "Cache-Control": "private, no-store" } });
@@ -22,7 +23,14 @@ export async function POST(request: Request) {
   if (!context) return privateResponse({ error: "handoff_unavailable" }, { status: 409 });
   // Reçus et quittances : page « Mes reçus » du portail ; avis et états de compte : page « Mes loyers ».
   const portalPath = context.documentType === "payment_receipt" || context.documentType === "rent_receipt" ? "/portal/recus/" : "/portal/loyers/";
-  const portalUrl = `${getPublicRequestOrigin(request)}${portalPath}`;
+  let portalUrl = `${getPublicRequestOrigin(request)}${portalPath}`;
+  // Si le locataire a un lien direct actif, on envoie CE lien (à jour) : un clic suffit, sans mot de passe.
+  const secret = portalLinkSecret(process.env);
+  if (secret) {
+    const direct = await supabase.rpc("get_document_direct_link_data", { target_document_id: body.documentId });
+    const link = direct.data as { accessId?: string; generation?: number } | null;
+    if (!direct.error && link?.accessId && Number.isInteger(link.generation)) portalUrl = portalLinkUrl(getPublicRequestOrigin(request), buildPortalLinkToken(secret, link.accessId, Number(link.generation)));
+  }
   const message = buildManualWhatsAppMessage(context, portalUrl, { withPdf: body.withPdf === true });
   const url = buildWhatsAppUrl(context.phoneE164, message);
   if (!url) return privateResponse({ error: "handoff_unavailable" }, { status: 409 });

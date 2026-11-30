@@ -42,7 +42,7 @@ export const RENT_TEMPLATE_KEYS = ["due_notice", "payment_receipt", "rent_receip
 
 export function rentDeliveryEmail(
   document: FinancialDocumentRecord,
-  options: { templateKey: string; ownerCopy: boolean },
+  options: { templateKey: string; ownerCopy: boolean; portalUrl?: string | null },
 ): FinancialEmail {
   const base = financialDocumentEmail(document);
   const fr = document.language === "fr";
@@ -60,12 +60,18 @@ export function rentDeliveryEmail(
       ? "Copie du document transmis à votre locataire (réglage « copie propriétaire »)."
       : "Copy of the document sent to your tenant (“owner copy” setting)."].filter(Boolean).join(" ");
   }
-  if (!notice) return { ...base, subject };
-  const banner = `<p style="background:#f4e8d2;border-radius:14px;padding:14px;margin:0 0 18px;line-height:1.5">${escapeHtml(notice)}</p>`;
+  // Lien direct (à jour) vers l'espace du locataire : un clic, sans mot de passe. Jamais dans la copie propriétaire.
+  const portalUrl = !options.ownerCopy && options.portalUrl && /^https:\/\//.test(options.portalUrl) ? options.portalUrl : null;
+  if (!notice && !portalUrl) return { ...base, subject };
+  const portalText = portalUrl ? (fr
+    ? `Accédez à votre espace locataire en un clic, sans mot de passe : ${portalUrl}`
+    : `Open your tenant space in one tap, no password needed: ${portalUrl}`) : "";
+  const noticeHtml = notice ? `<p style="background:#f4e8d2;border-radius:14px;padding:14px;margin:0 0 18px;line-height:1.5">${escapeHtml(notice)}</p>` : "";
+  const portalHtml = portalUrl ? `<p style="margin:0 0 18px;line-height:1.5"><a href="${escapeHtml(portalUrl)}" style="display:inline-block;background:#1F2D27;color:#ffffff;text-decoration:none;border-radius:12px;padding:12px 18px;font-weight:600">${fr ? "Ouvrir mon espace locataire" : "Open my tenant space"}</a></p>` : "";
   return {
     subject,
-    text: `${notice}\n\n${base.text}`,
-    html: base.html.replace(/(<td style="padding:30px">)/, `$1${banner}`),
+    text: [notice, base.text, portalText].filter(Boolean).join("\n\n"),
+    html: base.html.replace(/(<td style="padding:30px">)/, `$1${noticeHtml}${portalHtml}`),
   };
 }
 

@@ -25,6 +25,7 @@ import {
   resolveTransactionalEmailStatus,
 } from "@/modules/communications/config";
 import { isSaasTemplateKey, rentDeliveryEmail, saasBillingEmail } from "@/modules/communications/emails";
+import { buildPortalLinkToken, portalLinkSecret, portalLinkUrl } from "@/tenant-portal/direct-link-token";
 import {
   drainEmailQueues,
   type ClaimedDelivery,
@@ -105,7 +106,17 @@ function rentAdapter(supabase: SupabaseClient): QueueAdapter<ClaimedDelivery> {
         });
         if (finalized.error) throw new Error("document_finalize_failed");
       }
-      const email = rentDeliveryEmail(document, { templateKey: delivery.row.template_key, ownerCopy: delivery.row.is_owner_copy });
+      // Lien direct à jour du locataire (s'il en a un actif) : un clic pour arriver sur son portail.
+      let portalUrl: string | null = null;
+      const linkSecret = portalLinkSecret(process.env);
+      if (linkSecret && !delivery.row.is_owner_copy) {
+        const link = await supabase.rpc("portal_direct_link_for_tenant", { target_organization_id: document.organizationId, target_tenant_id: document.tenantId });
+        const data = link.data as { accessId?: string; generation?: number } | null;
+        if (!link.error && data?.accessId && Number.isInteger(data.generation)) {
+          portalUrl = portalLinkUrl("https://kjorapp.com", buildPortalLinkToken(linkSecret, data.accessId, Number(data.generation)));
+        }
+      }
+      const email = rentDeliveryEmail(document, { templateKey: delivery.row.template_key, ownerCopy: delivery.row.is_owner_copy, portalUrl });
       return {
         kind: "send",
         message: {

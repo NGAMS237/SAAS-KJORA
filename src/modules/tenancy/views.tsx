@@ -23,6 +23,7 @@ import type { PaymentSummary } from "@/modules/payments/model";
 import type { FinancialDocumentSummary } from "@/modules/documents/model";
 import { FinancialDocumentsPanel } from "@/modules/documents/views";
 import { TenantPortalAccessManagement } from "@/tenant-portal/access-management";
+import { TenantDirectLinkCard } from "@/tenant-portal/direct-link-card";
 import type { PortalAccessStatus } from "@/tenant-portal/model";
 import { TenantWhatsAppPreferencesForm } from "@/modules/tenancy/tenant-whatsapp-preferences";
 import { leaseClosingSummary } from "@/modules/tenancy/closing";
@@ -322,6 +323,12 @@ export function TenantDetailView({ tenant, canManage, canManageLease = false, ne
       </Card>
         </> },
         ...(canManagePortal ? [{ id: "portail", label: t("Portail", "Portal"), content: <>
+      {canManagePortal ? <TenantDirectLinkCard
+        firstName={tenant.fullName.trim().split(/\s+/)[0] ?? tenant.fullName}
+        hasLease={tenant.leases.some((lease) => lease.status !== "draft")}
+        tenantId={tenant.id}
+        whatsappPhone={tenant.phone && tenant.phone.trim().startsWith("+") ? tenant.phone : null}
+      /> : null}
       {canManagePortal ? <TenantPortalAccessManagement
         email={tenant.email}
         leases={tenant.leases.map((lease) => ({ id: lease.id, label: `${lease.propertyName} · ${lease.unitLabel}`, status: lease.status }))}
