@@ -53,6 +53,10 @@ export type TenantDetail = TenantInput & {
   leases: LeaseSummary[];
 };
 
+export type GenerateDueMode = "month_end" | "before_due";
+export const GENERATE_MONTH_END_DAYS_DEFAULT = 4;
+export const GENERATE_MONTH_END_DAYS_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 10, 15] as const;
+
 export type LeaseInput = {
   tenantId: string;
   propertyId: string;
@@ -80,6 +84,9 @@ export type LeaseInput = {
 };
 
 export type LeaseSummary = LeaseInput & {
+  // Règle de génération des échéances : « N jours avant la fin du mois » (défaut 4) ou « N jours avant la date limite ».
+  generateDueMode: GenerateDueMode;
+  generateMonthEndDays: number;
   id: string;
   status: LeaseStatus;
   endedOn: string | null;

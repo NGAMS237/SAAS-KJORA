@@ -2,6 +2,7 @@ import { getActiveAuthorization } from "@/core/authorization/server";
 import { UUID_PATTERN } from "@/modules/properties/model";
 import { getTenantFinancialDetail } from "@/modules/finance/server";
 import { getTenantDetail } from "@/modules/tenancy/server";
+import { earliestRentChangeDate } from "@/modules/tenancy/rent-dates";
 import { getPayments } from "@/modules/payments/server";
 import { MissingTenancyResource, TenantDetailView } from "@/modules/tenancy/views";
 import { getFinancialDocuments } from "@/modules/documents/server";
@@ -23,5 +24,7 @@ export default async function TenantPage({ params }: { params: Promise<{ tenantI
     canManagePortal ? getPortalAccessStatus(tenantId) : Promise.resolve(null),
   ]);
   if (!tenant) return <MissingTenancyResource />;
-  return <TenantDetailView tenant={tenant} canManage={authorization.capabilities.includes("tenant.manage")} financial={financial} payments={payments} canRecordPayment={authorization.capabilities.includes("payment.record")} documents={documents} canShareDocuments={authorization.capabilities.includes("receipt.share")} emailDeliveryEnabled={process.env.KJORA_FINANCIAL_EMAIL_DELIVERY_ENABLED === "true"} canManagePortal={canManagePortal} portalAccess={portalAccess} />;
+  const currentLeaseId = tenant.leases.find((lease) => lease.status === "active")?.id ?? null;
+  const nextPeriodStart = currentLeaseId ? earliestRentChangeDate((financial?.dues ?? []).filter((due) => due.leaseId === currentLeaseId)) : null;
+  return <TenantDetailView tenant={tenant} canManage={authorization.capabilities.includes("tenant.manage")} canManageLease={authorization.capabilities.includes("lease.manage")} nextPeriodStart={nextPeriodStart} financial={financial} payments={payments} canRecordPayment={authorization.capabilities.includes("payment.record")} documents={documents} canShareDocuments={authorization.capabilities.includes("receipt.share")} emailDeliveryEnabled={process.env.KJORA_FINANCIAL_EMAIL_DELIVERY_ENABLED === "true"} canManagePortal={canManagePortal} portalAccess={portalAccess} />;
 }

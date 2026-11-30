@@ -14,6 +14,8 @@ type TenancyAction =
   | "activate_lease"
   | "end_lease"
   | "schedule_rent_change"
+  | "set_generation_timing"
+  | "generate_next_due"
   | "correct_rent"
   | "adjust_due"
   | "set_contract_dates";
@@ -98,7 +100,7 @@ export async function POST(request: Request) {
     if (action === "create_lease") {
       const { data, error } = await supabase
         .from("leases")
-        .insert({ organization_id: organizationId, created_by: userId, status: "draft", ...leaseInputToRow(parsed.value) })
+        .insert({ organization_id: organizationId, created_by: userId, status: "draft", generate_due_mode: "month_end", generate_month_end_days: 4, ...leaseInputToRow(parsed.value) })
         .select("id")
         .single();
       return error || !data ? mutationError(error) : NextResponse.json({ leaseId: data.id }, { status: 201 });
@@ -126,6 +128,31 @@ export async function POST(request: Request) {
       .select("id")
       .maybeSingle();
     return error || !data ? mutationError(error) : NextResponse.json({ leaseId: data.id });
+  }
+  if (action === "set_generation_timing") {
+    const mode = body.mode === "before_due" ? "before_due" : body.mode === "month_end" ? "month_end" : null;
+    const days = Number(body.monthEndDays);
+    if (!mode || !Number.isInteger(days) || days < 0 || days > 25) return jsonError("invalid_generation_timing", 400);
+    const { error } = await supabase.rpc("set_lease_generation_timing", {
+      target_lease_id: body.leaseId, target_mode: mode, target_month_end_days: days,
+    });
+    if (error) {
+      if (error.code === "PGRST202" || error.code === "42883") return jsonError("migration_missing", 503);
+      if (error.message?.includes("lease_not_active")) return jsonError("lease_not_active", 409);
+      if (error.message?.includes("invalid_generation_timing")) return jsonError("invalid_generation_timing", 400);
+      return mutationError(error);
+    }
+    return NextResponse.json({ ok: true });
+  }
+  if (action === "generate_next_due") {
+    const { data, error } = await supabase.rpc("generate_next_lease_due", { target_lease_id: body.leaseId });
+    if (error) {
+      if (error.code === "PGRST202" || error.code === "42883") return jsonError("migration_missing", 503);
+      if (error.message?.includes("lease_not_active")) return jsonError("lease_not_active", 409);
+      return mutationError(error);
+    }
+    const result = (data ?? {}) as { generated?: number; lastReference?: string | null };
+    return NextResponse.json({ generated: Number(result.generated ?? 0), lastReference: result.lastReference ?? null });
   }
   if (action === "schedule_rent_change") {
     const effectiveFrom = typeof body.effectiveFrom === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.effectiveFrom) ? body.effectiveFrom : null;

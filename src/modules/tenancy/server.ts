@@ -48,6 +48,8 @@ type LeaseRow = {
   billing_frequency: BillingFrequency;
   due_day: number;
   generate_due_days_before: number;
+  generate_due_mode: "month_end" | "before_due";
+  generate_month_end_days: number;
   overdue_reminder_days_after: number;
   entry_proration_mode: ProrationMode;
   exit_proration_mode: ProrationMode;
@@ -61,7 +63,7 @@ type LeaseRow = {
 type PropertyRow = { id: string; name: string };
 type UnitRow = { id: string; property_id: string; label: string; type: UnitType; reference_rent_xaf: number | string | null };
 
-const LEASE_COLUMNS = "id, tenant_id, property_id, unit_id, status, start_date, end_date, ended_on, end_reason, base_rent_xaf, recurring_charges_xaf, periodic_total_xaf, security_deposit_xaf, initial_prepayment_amount_xaf, prepaid_full_periods, prepayment_remainder_xaf, billing_frequency, due_day, generate_due_days_before, overdue_reminder_days_after, entry_proration_mode, exit_proration_mode, entry_proration_override_xaf, entry_proration_override_reason, exit_proration_override_xaf, exit_proration_override_reason, payment_terms";
+const LEASE_COLUMNS = "id, tenant_id, property_id, unit_id, status, start_date, end_date, ended_on, end_reason, base_rent_xaf, recurring_charges_xaf, periodic_total_xaf, security_deposit_xaf, initial_prepayment_amount_xaf, prepaid_full_periods, prepayment_remainder_xaf, billing_frequency, due_day, generate_due_days_before, generate_due_mode, generate_month_end_days, overdue_reminder_days_after, entry_proration_mode, exit_proration_mode, entry_proration_override_xaf, entry_proration_override_reason, exit_proration_override_xaf, exit_proration_override_reason, payment_terms";
 
 function optionalNumber(value: number | string | null) {
   return value === null ? null : Number(value);
@@ -93,6 +95,8 @@ function toLease(
     billingFrequency: row.billing_frequency,
     dueDay: row.due_day,
     generateDueDaysBefore: row.generate_due_days_before,
+    generateDueMode: row.generate_due_mode === "before_due" ? "before_due" : "month_end",
+    generateMonthEndDays: Number(row.generate_month_end_days ?? 4),
     overdueReminderDaysAfter: row.overdue_reminder_days_after,
     entryProrationMode: row.entry_proration_mode,
     exitProrationMode: row.exit_proration_mode,
