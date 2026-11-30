@@ -64,10 +64,10 @@ export function rentDeliveryEmail(
   const portalUrl = !options.ownerCopy && options.portalUrl && /^https:\/\//.test(options.portalUrl) ? options.portalUrl : null;
   if (!notice && !portalUrl) return { ...base, subject };
   const portalText = portalUrl ? (fr
-    ? `Accédez à votre espace locataire en un clic, sans mot de passe : ${portalUrl}`
-    : `Open your tenant space in one tap, no password needed: ${portalUrl}`) : "";
+    ? `Ouvrez votre document en un clic, sans mot de passe : ${portalUrl}`
+    : `Open your document in one tap, no password needed: ${portalUrl}`) : "";
   const noticeHtml = notice ? `<p style="background:#f4e8d2;border-radius:14px;padding:14px;margin:0 0 18px;line-height:1.5">${escapeHtml(notice)}</p>` : "";
-  const portalHtml = portalUrl ? `<p style="margin:0 0 18px;line-height:1.5"><a href="${escapeHtml(portalUrl)}" style="display:inline-block;background:#1F2D27;color:#ffffff;text-decoration:none;border-radius:12px;padding:12px 18px;font-weight:600">${fr ? "Ouvrir mon espace locataire" : "Open my tenant space"}</a></p>` : "";
+  const portalHtml = portalUrl ? `<p style="margin:0 0 18px;line-height:1.5"><a href="${escapeHtml(portalUrl)}" style="display:inline-block;background:#1F2D27;color:#ffffff;text-decoration:none;border-radius:12px;padding:12px 18px;font-weight:600">${fr ? "Ouvrir mon document" : "Open my document"}</a></p>` : "";
   return {
     subject,
     text: [notice, base.text, portalText].filter(Boolean).join("\n\n"),

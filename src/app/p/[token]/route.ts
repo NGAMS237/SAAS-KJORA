@@ -4,7 +4,7 @@ import { getPublicRequestOrigin } from "@/core/routing/public-origin";
 import { createServiceRoleClient } from "@/modules/communications/server";
 import { ACTIVE_PORTAL_ACCESS_COOKIE } from "@/tenant-portal/server";
 import {
-  describeDevice, parsePortalLinkToken, portalLinkSecret, PORTAL_DIRECT_LINK_COOKIE, verifyPortalLinkToken,
+  describeDevice, parseLinkDocumentId, parsePortalLinkToken, portalLinkSecret, PORTAL_DIRECT_LINK_COOKIE, verifyPortalLinkToken,
 } from "@/tenant-portal/direct-link-token";
 
 export const runtime = "nodejs";
@@ -21,6 +21,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { token } = await params;
   const origin = getPublicRequestOrigin(request);
   const device = describeDevice(request.headers.get("user-agent"));
+  const documentId = parseLinkDocumentId(request.nextUrl.searchParams.get("d"));
   const refuse = (reason: string) => {
     const response = NextResponse.redirect(new URL(`/portal/connexion?reason=${reason}`, origin));
     response.headers.set("Cache-Control", "private, no-store");
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const currentUser = typeof current.data?.claims?.sub === "string" ? current.data.claims.sub : null;
   if (currentUser && currentUser !== userId) {
     // Le propriétaire (ou un autre locataire) peut choisir explicitement de se déconnecter pour ouvrir ce lien.
-    if (request.nextUrl.searchParams.get("switch") !== "1") return applyAuthState(refuse(`direct-link-signed-in&t=${encodeURIComponent(token)}`));
+    if (request.nextUrl.searchParams.get("switch") !== "1") return applyAuthState(refuse(`direct-link-signed-in&t=${encodeURIComponent(token)}${documentId ? `&d=${documentId}` : ""}`));
     await supabase.auth.signOut({ scope: "local" });
   }
 
@@ -92,7 +93,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (started.error || Number(started.data) < 1) { await log("error"); return applyAuthState(refuse("direct-link-unavailable")); }
   await log("opened");
 
-  const response = NextResponse.redirect(new URL("/portal", origin));
+  // Lien d'un document : le PDF s'ouvre directement (l'accès au document est vérifié par la base avec la session du locataire).
+  const response = NextResponse.redirect(new URL(documentId ? `/api/tenant-portal/documents/${documentId}/download` : "/portal", origin));
   response.headers.set("Cache-Control", "private, no-store");
   response.headers.set("Referrer-Policy", "no-referrer");
   const secure = process.env.NODE_ENV === "production";

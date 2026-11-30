@@ -4,7 +4,7 @@ import { safeNextPath } from "@/core/auth/safe-next-path";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PortalLoginForm } from "@/tenant-portal/login-form";
 
-export default async function PortalLoginPage({ searchParams }: { searchParams: Promise<{ next?: string; reason?: string; lang?: string; t?: string }> }) {
+export default async function PortalLoginPage({ searchParams }: { searchParams: Promise<{ next?: string; reason?: string; lang?: string; t?: string; d?: string }> }) {
   const params = await searchParams;
   const language = params.lang === "en" ? "en" : "fr";
   const t = (fr: string, en: string) => language === "en" ? en : fr;
@@ -37,7 +37,7 @@ export default async function PortalLoginPage({ searchParams }: { searchParams: 
       <h1>{t("Impossible d’ouvrir votre espace.", "Unable to open your space.")}</h1>
       <p className="form-feedback form-feedback--error" role="alert">{message}</p>
       {params.reason === "direct-link-signed-in" && params.t && /^[0-9a-f]{32}\.[A-Za-z0-9_-]{20,100}$/.test(params.t)
-        ? <div className="demo-form-actions"><a className="button button--primary" href={`/p/${params.t}?switch=1`}>{t("Me déconnecter et ouvrir l’espace locataire", "Sign out and open the tenant space")}</a></div> : null}
+        ? <div className="demo-form-actions"><a className="button button--primary" href={`/p/${params.t}?switch=1${params.d && /^[0-9a-f-]{36}$/i.test(params.d) ? `&d=${params.d}` : ""}`}>{t("Me déconnecter et ouvrir l’espace locataire", "Sign out and open the tenant space")}</a></div> : null}
     </section></main>;
   }
   if (signedIn) redirect(nextPath);

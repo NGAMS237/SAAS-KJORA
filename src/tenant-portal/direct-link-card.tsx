@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Copy, History, Link2, MessageCircle, RefreshCw, ShieldOff } from "lucide-react";
 import { Badge, Card } from "@/core/ui/ui";
+import { openWhatsApp } from "@/modules/communications/open-whatsapp";
 import { usePreferences } from "@/core/preferences/preferences-provider";
 
 type LinkState = { url: string | null; disabled?: boolean; lastOpenedAt?: string | null; openCount?: number; configured?: boolean };
@@ -81,7 +82,7 @@ export function TenantDirectLinkCard({ tenantId, firstName, whatsappPhone, hasLe
     if (!state?.url) return;
     const digits = whatsappPhone ? whatsappPhone.replace(/\D/g, "") : "";
     const text = encodeURIComponent(directLinkMessage(firstName, state.url, en));
-    window.open(digits.length >= 8 ? `https://wa.me/${digits}?text=${text}` : `https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
+    openWhatsApp(digits.length >= 8 ? `https://wa.me/${digits}?text=${text}` : `https://wa.me/?text=${text}`);
   }
 
   return <Card className="tenant-portal-management" id="lien-direct">
