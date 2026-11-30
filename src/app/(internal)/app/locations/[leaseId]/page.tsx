@@ -7,6 +7,7 @@ import { getLeaseDetail, getLeaseOptions } from "@/modules/tenancy/server";
 import { LeaseDetailView, MissingTenancyResource } from "@/modules/tenancy/views";
 import { getPayments } from "@/modules/payments/server";
 import { getFinancialDocuments } from "@/modules/documents/server";
+import { GenerationTimingCard } from "@/modules/tenancy/generation-timing-card";
 import { LeaseContractTab } from "@/modules/contracts/lease-tab";
 import { listLeaseCoTenants } from "@/modules/tenancy/co-tenants";
 import { LeaseCoTenantsCard } from "@/modules/tenancy/co-tenants-card";
@@ -16,7 +17,6 @@ import { getLeaseContractDates } from "@/modules/tenancy/contract-dates";
 import { LeaseTermsCard } from "@/modules/tenancy/lease-terms-card";
 import { RentCorrectionCard } from "@/modules/tenancy/rent-correction-card";
 import { RentChangeCard } from "@/modules/tenancy/rent-change-card";
-import { NextPeriodCard } from "@/modules/tenancy/next-period-card";
 import type { RecordTab } from "@/core/ui/record-tabs";
 
 export default async function LeasePage({ params, searchParams }: { params: Promise<{ leaseId: string }>; searchParams: Promise<{ initialReceived?: string }> }) {
@@ -49,7 +49,7 @@ export default async function LeasePage({ params, searchParams }: { params: Prom
   const extraTabs: RecordTab[] = [
     { id: "conditions", label: "Loyer et conditions", content: <>
       <LeaseTermsCard canManage={authorization.capabilities.includes("lease.manage")} contract={contractDates} terms={{ leaseId: lease.id, status: lease.status, startDate: lease.startDate, endDate: lease.endDate ?? null, baseRentXaf: lease.baseRentXaf, recurringChargesXaf: lease.recurringChargesXaf, securityDepositXaf: lease.securityDepositXaf, dueDay: lease.dueDay, billingFrequency: lease.billingFrequency }} />
-      {lease.status === "active" && lease.billingFrequency === "monthly" ? <NextPeriodCard dueDay={lease.dueDay} generateDueDaysBefore={lease.generateDueDaysBefore} nextPeriodStart={nextStart} totalXaf={lease.baseRentXaf + lease.recurringChargesXaf} /> : null}
+      {lease.status === "active" && lease.billingFrequency === "monthly" ? <GenerationTimingCard active canManage={authorization.capabilities.includes("lease.manage")} compact dueDay={lease.dueDay} daysBefore={lease.generateDueDaysBefore} leaseId={lease.id} mode={lease.generateDueMode} monthEndDays={lease.generateMonthEndDays} nextPeriodStart={nextStart} totalXaf={lease.baseRentXaf + lease.recurringChargesXaf} /> : null}
       {lease.status === "active" ? <RentCorrectionCard canManage={authorization.capabilities.includes("lease.manage")} currentBaseRentXaf={lease.baseRentXaf} currentChargesXaf={lease.recurringChargesXaf} leaseId={lease.id} /> : null}
       {lease.status === "active" ? <RentChangeCard canManage={authorization.capabilities.includes("lease.manage")} currentBaseRentXaf={lease.baseRentXaf} currentChargesXaf={lease.recurringChargesXaf} earliestDate={earliestRentChangeDate(financial?.dues ?? [])} leaseId={lease.id} scheduled={scheduledRent} /> : null}
     </> },
