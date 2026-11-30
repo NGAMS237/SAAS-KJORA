@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { CheckCircle2, ExternalLink, Loader2, MessageCircle, Mail, Copy } from "lucide-react";
 import { SideDrawer } from "@/core/ui/side-drawer";
 import { buildWhatsAppUrl } from "@/modules/communications/manual-whatsapp";
@@ -44,13 +44,10 @@ function PageFrame({ href, onPath }: { href: string; onPath: (path: string) => v
   );
 }
 
-type NoticeFile = { state: "none" } | { state: "loading" } | { state: "ready"; file: File };
-
 function ReminderPanel({ target }: { target: ReminderTarget }) {
   const [templateKey, setTemplateKey] = useState<ReminderTemplateKey>(defaultReminderTemplate(target.status));
-  const [notice, setNotice] = useState<NoticeFile>(target.dueId ? { state: "loading" } : { state: "none" });
   const [shareMessage, setShareMessage] = useState<string | null>(null);
-  const withNotice = notice.state === "ready";
+  const withNotice = false; // pas de pièce jointe : WhatsApp s'ouvre avec le message prérempli
   const generated = buildReminder({ templateKey, tenantName: target.tenantName, civility: target.civility, unitLabel: target.unitLabel, totalDueXaf: target.totalDueXaf, rowRemainingXaf: target.rowRemainingXaf, rowTotalXaf: target.rowTotalXaf, dueDate: target.dueDate, withNotice });
   const [edited, setEdited] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -59,36 +56,9 @@ function ReminderPanel({ target }: { target: ReminderTarget }) {
   const whatsapp = phone ? buildWhatsAppUrl(phone, text) : null;
   const mail = target.email ? buildMailtoUrl(target.email, generated.subject, text) : null;
 
-  // Avis d'échéance de cette échéance : récupéré à l'ouverture pour être joint au message.
-  useEffect(() => {
-    if (!target.dueId) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const response = await fetch(`/api/financial-documents/by-due/${target.dueId}`, { credentials: "same-origin" });
-        if (!response.ok) { if (!cancelled) setNotice({ state: "none" }); return; }
-        const blob = await response.blob();
-        const name = decodeURIComponent(response.headers.get("x-file-name") ?? "Avis d'échéance.pdf");
-        if (!cancelled) setNotice({ state: "ready", file: new File([blob], name, { type: "application/pdf" }) });
-      } catch { if (!cancelled) setNotice({ state: "none" }); }
-    })();
-    return () => { cancelled = true; };
-  }, [target.dueId]);
-
-  // Mobile : la feuille de partage du téléphone envoie le PDF et le message dans WhatsApp (il reste à choisir le contact puis « Envoyer »).
-  // Ordinateur : WhatsApp s'ouvre sur le bon numéro avec le message, et le PDF se télécharge pour être glissé dans la conversation.
-  async function sendWithWhatsApp() {
+  // WhatsApp s'ouvre toujours sur le bon numéro avec le message prérempli (pas de feuille de partage).
+  function sendWithWhatsApp() {
     setShareMessage(null);
-    if (notice.state === "ready" && typeof navigator.canShare === "function" && navigator.canShare({ files: [notice.file] })) {
-      try { await navigator.share({ files: [notice.file], text }); return; }
-      catch (error) { if ((error as { name?: string }).name === "AbortError") return; }
-    }
-    if (notice.state === "ready") {
-      const url = URL.createObjectURL(notice.file);
-      const link = document.createElement("a"); link.href = url; link.download = notice.file.name; link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setShareMessage("Le PDF vient d’être téléchargé : glissez-le dans la conversation WhatsApp qui s’ouvre, puis envoyez.");
-    }
     if (whatsapp) window.open(whatsapp, "_blank", "noopener,noreferrer");
   }
 
@@ -110,13 +80,11 @@ function ReminderPanel({ target }: { target: ReminderTarget }) {
         <textarea onChange={(event) => setEdited(event.target.value)} rows={8} value={text} />
       </label>
       <div className="drawer-actions">
-        {whatsapp || withNotice ? <button className="button button--primary" disabled={notice.state === "loading"} onClick={() => void sendWithWhatsApp()} type="button"><MessageCircle aria-hidden="true" size={16} /> {notice.state === "loading" ? "Préparation du PDF…" : withNotice ? "Envoyer sur WhatsApp avec le PDF" : "Ouvrir WhatsApp"}</button> : null}
+        {whatsapp ? <button className="button button--primary" onClick={sendWithWhatsApp} type="button"><MessageCircle aria-hidden="true" size={16} /> Envoyer sur WhatsApp</button> : null}
         {mail ? <a className="button button--secondary" href={mail}><Mail aria-hidden="true" size={16} /> E-mail</a> : null}
         <button className="button button--secondary" onClick={() => { void navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }).catch(() => undefined); }} type="button"><Copy aria-hidden="true" size={16} /> {copied ? "Copié" : "Copier"}</button>
       </div>
       {shareMessage ? <p className="form-feedback" role="status">{shareMessage}</p> : null}
-      {target.dueId && notice.state === "none" ? <p className="muted-note">L’avis d’échéance PDF n’est pas encore prêt ou approuvé pour cette échéance : le message part sans pièce jointe.</p> : null}
-      {withNotice ? <p className="muted-note">Pièce jointe : {notice.file.name}</p> : null}
       {!whatsapp ? <p className="form-feedback" role="status">Pas de numéro WhatsApp reconnu pour ce locataire : ajoutez-le sur sa fiche, ou copiez le message.</p> : null}
       <p className="muted-note">Rien n’est envoyé automatiquement : WhatsApp ou votre messagerie s’ouvre avec le texte prêt, vous validez l’envoi.</p>
     </div>
