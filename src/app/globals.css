@@ -2552,7 +2552,7 @@ a.portfolio-metric:hover {
 }
 
 .portal-bottom-nav {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .portal-bottom-nav .nav-link--active {
@@ -2773,7 +2773,7 @@ a.portfolio-metric:hover {
   margin: 0;
 }
 
-.portal-balance-card {
+.card.portal-balance-card {
   align-items: center;
   background: var(--kjora-forest);
   border-color: transparent;
