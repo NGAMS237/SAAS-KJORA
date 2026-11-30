@@ -4,7 +4,7 @@ import { safeNextPath } from "@/core/auth/safe-next-path";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PortalLoginForm } from "@/tenant-portal/login-form";
 
-export default async function PortalLoginPage({ searchParams }: { searchParams: Promise<{ next?: string; reason?: string; lang?: string }> }) {
+export default async function PortalLoginPage({ searchParams }: { searchParams: Promise<{ next?: string; reason?: string; lang?: string; t?: string }> }) {
   const params = await searchParams;
   const language = params.lang === "en" ? "en" : "fr";
   const t = (fr: string, en: string) => language === "en" ? en : fr;
@@ -28,7 +28,7 @@ export default async function PortalLoginPage({ searchParams }: { searchParams: 
     const message = params.reason === "direct-link-disabled"
       ? t("Ce lien n’est plus actif. Demandez un nouveau lien à votre bailleur.", "This link is no longer active. Ask your landlord for a new link.")
       : params.reason === "direct-link-signed-in"
-        ? t("Un autre compte KJORA est déjà connecté sur cet appareil. Ouvrez le lien dans une fenêtre de navigation privée, ou déconnectez-vous d’abord.", "Another KJORA account is already signed in on this device. Open the link in a private window, or sign out first.")
+        ? t("Un autre compte KJORA est déjà connecté sur cet appareil. Utilisez le bouton ci-dessous pour vous déconnecter et ouvrir l’espace locataire.", "Another KJORA account is already signed in on this device. Use the button below to sign out and open the tenant space.")
         : params.reason === "direct-link-unavailable"
           ? t("Le service est momentanément indisponible. Réessayez dans quelques instants en cliquant à nouveau sur le lien.", "The service is temporarily unavailable. Try again in a moment by clicking the link again.")
           : t("Ce lien n’est plus valide : il a peut-être été remplacé par un nouveau. Demandez le lien à jour à votre bailleur.", "This link is no longer valid: it may have been replaced by a new one. Ask your landlord for the current link.");
@@ -36,6 +36,8 @@ export default async function PortalLoginPage({ searchParams }: { searchParams: 
       <p className="eyebrow">{t("Espace locataire sécurisé", "Secure tenant space")}</p>
       <h1>{t("Impossible d’ouvrir votre espace.", "Unable to open your space.")}</h1>
       <p className="form-feedback form-feedback--error" role="alert">{message}</p>
+      {params.reason === "direct-link-signed-in" && params.t && /^[0-9a-f]{32}\.[A-Za-z0-9_-]{20,100}$/.test(params.t)
+        ? <div className="demo-form-actions"><a className="button button--primary" href={`/p/${params.t}?switch=1`}>{t("Me déconnecter et ouvrir l’espace locataire", "Sign out and open the tenant space")}</a></div> : null}
     </section></main>;
   }
   if (signedIn) redirect(nextPath);
