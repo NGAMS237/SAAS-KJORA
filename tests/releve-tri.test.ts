@@ -9,3 +9,9 @@ test("relevé de compte : plus récent d'abord par défaut, tri réversible, sol
   assert.match(src, /financial\.ledger\.slice\(-limit\)\.reverse\(\)/);
   assert.match(src, /Du plus récent au plus ancien[\s\S]*Du plus ancien au plus récent/);
 });
+
+test("solde dû : mention des échéances déjà générées mais à venir", () => {
+  const src = readFileSync(new URL("../src/modules/finance/views.tsx", import.meta.url), "utf8");
+  assert.match(src, /ledgerBalanceXaf - financial\.amountDueXaf/);
+  assert.match(src, /à venir/);
+});

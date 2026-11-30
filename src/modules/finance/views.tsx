@@ -51,11 +51,16 @@ export function TenantFinancialSummary({ tenantId, financial }: { tenantId?: str
   const debt = financial.amountDueXaf > 0;
   const mainLabel = debt ? t("Solde dû", "Amount due") : t("À jour", "Up to date");
   const mainValue = money(debt ? financial.amountDueXaf : 0);
+  // Échéances déjà générées mais pas encore arrivées à date : comprises dans le solde du relevé, pas dans le « solde dû ».
+  const upcomingXaf = Math.max(0, -financial.ledgerBalanceXaf - financial.amountDueXaf);
+  const upcomingNote = upcomingXaf > 0
+    ? t(` + ${money(upcomingXaf)} à venir${financial.nextDueDate ? ` le ${shortDate(financial.nextDueDate)}` : ""} (déjà générée).`, ` + ${money(upcomingXaf)} upcoming${financial.nextDueDate ? ` on ${shortDate(financial.nextDueDate)}` : ""} (already generated).`)
+    : "";
   return <Card className="tenant-financial-preview-v2 financial-truth-card">
     <div className="section-heading"><div><p className="eyebrow">Ledger</p><h2>{t("Situation financière réelle", "Live financial position")}</h2></div><WalletCards size={22} /></div>
     <p>{t("Solde calculé à partir des échéances, des charges et du crédit d’ouverture validé — aucun paiement n’est enregistré automatiquement.", "Derived from dues, charges and validated opening credit — no payment is recorded automatically.")}</p>
     <div className="financial-state-grid">
-      <FinancialStateCard icon={CircleDollarSign} label={mainLabel} value={mainValue} helper={debt ? t("Échéances arrivées à date et restant dues.", "Dues reached and still outstanding.") : t("Aucune dette arrivée à date.", "No debt currently due.")} tone={debt ? "danger" : "positive"} />
+      <FinancialStateCard icon={CircleDollarSign} label={mainLabel} value={mainValue} helper={(debt ? t("Échéances arrivées à date et restant dues.", "Dues reached and still outstanding.") : t("Aucune dette arrivée à date.", "No debt currently due.")) + upcomingNote} tone={debt ? "danger" : "positive"} />
       <FinancialStateCard icon={WalletCards} label={t("Crédit disponible", "Available credit")} value={money(financial.availableCreditXaf)} helper={financial.availableCreditXaf > 0 ? t("Crédit d’ouverture et trop-perçus réels après couverture.", "Opening credit and real overpayments remaining after coverage.") : t("Aucun crédit disponible.", "No available credit.")} tone="positive" />
       <FinancialStateCard icon={Coins} label={t("Périodes couvertes", "Covered periods")} value={String(financial.coveredPeriods)} helper={financial.lastCoveredPeriodEnd ? t(`Dernière période prépayée : ${shortDate(financial.lastCoveredPeriodEnd)}`, `Last prepaid period: ${shortDate(financial.lastCoveredPeriodEnd)}`) : t("Aucune période entièrement couverte.", "No fully covered period.")} tone="positive" />
       <FinancialStateCard icon={CalendarClock} label={t("Prochaine échéance non couverte", "Next uncovered due")} value={shortDate(financial.nextUncoveredDueDate)} helper={financial.nextUncoveredDueDate ? t("Montant restant visible dans le détail.", "Outstanding amount is visible in details.") : financial.nextDueDate ? t("Toutes les échéances générées sont couvertes.", "All generated dues are covered.") : t("Aucune échéance à venir générée.", "No generated upcoming due.")} tone="info" />
