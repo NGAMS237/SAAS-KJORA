@@ -42,8 +42,18 @@ export function verifyPortalLinkToken(secret: string, token: string, generation:
   return expected.length === received.length && timingSafeEqual(expected, received);
 }
 
-export function portalLinkUrl(origin: string, token: string): string {
-  return `${origin.replace(/\/+$/, "")}/p/${token}`;
+const DOCUMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Identifiant de document accepté dans le lien (`?d=`) : un UUID, sinon rien. */
+export function parseLinkDocumentId(value: string | null | undefined): string | null {
+  return value && DOCUMENT_ID.test(value) ? value.toLowerCase() : null;
+}
+
+/** Lien direct du locataire ; avec `documentId`, un clic ouvre directement le PDF de ce document. */
+export function portalLinkUrl(origin: string, token: string, documentId?: string | null): string {
+  const base = `${origin.replace(/\/+$/, "")}/p/${token}`;
+  const document = parseLinkDocumentId(documentId);
+  return document ? `${base}?d=${document}` : base;
 }
 
 /** Appareil lisible pour l'historique (« Android · Chrome ») : aucun identifiant, aucune adresse IP. */
