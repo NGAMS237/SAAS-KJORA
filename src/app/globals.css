@@ -5829,3 +5829,27 @@ html[data-embedded] .page-stack { max-width: none; }
 .portal-install .button { flex: none; }
 .portal-install__close { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.12); color: inherit; cursor: pointer; }
 @media (max-width: 520px) { .portal-install { flex-wrap: wrap; } .portal-install__text { flex-basis: 100%; } }
+
+/* ===== Correctifs mobile (parcours mobile) ===== */
+@media (max-width: 768px) {
+  /* iOS zoome sur les champs < 16px : on les force a 16px */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea { font-size: 16px; }
+  .dues-toolbar select { width: 100%; max-width: 100%; min-height: 44px; }
+  .dues-toolbar select {
+    appearance: none; -webkit-appearance: none;
+    padding: 0 38px 0 14px; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+    color: inherit;
+  }
+  /* Cartes d'echeances : le report de solde passe a la ligne au lieu de deborder */
+  .dues-table td { flex-wrap: wrap; align-items: baseline; }
+  .dues-table td small { flex: 1 0 100%; text-align: end; overflow-wrap: anywhere; }
+  .dues-table td strong { overflow-wrap: anywhere; }
+  /* Zones tactiles >= 44px */
+  .row-menu summary { width: 44px; height: 44px; }
+  .row-menu__panel { min-width: min(260px, calc(100vw - 48px)); }
+  .row-menu__panel a { padding: 13px 12px; }
+  .badge { max-width: 100%; white-space: normal; }
+}
