@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
-import { Bell, BellRing, CheckCheck, Download, Eye, Printer, ExternalLink, FileCheck2, FileClock, FileText, Mail, Send, TriangleAlert, X } from "lucide-react";
+import { Bell, BellRing, CheckCheck, Download, Eye, Printer, ExternalLink, FileCheck2, FileClock, FileText, Mail, RefreshCw, Send, TriangleAlert, X } from "lucide-react";
 import { usePreferences } from "@/core/preferences/preferences-provider";
 import { Card, EmptyState } from "@/core/ui/ui";
 import { SideDrawer } from "@/core/ui/side-drawer";
@@ -235,6 +235,17 @@ function DocumentRow({ document, canShare, emailDeliveryEnabled }: {
     setMessage(friendlyDeliveryError(code, t));
   }
 
+  // Un avis émis est figé : si le montant de l'échéance a changé (arrangement, correction), on le remplace par un avis à jour.
+  async function regenerateNotice() {
+    if (!window.confirm(t("Régénérer cet avis aux montants actuels ? L’ancien avis sera invalidé (original conservé) et remplacé par un nouvel avis, à renvoyer au locataire.", "Regenerate this notice with the current amounts? The old notice will be invalidated (original kept) and replaced by a new one, to send again to the tenant."))) return;
+    setBusy(true); setMessage(null);
+    const result = await mutate({ action: "regenerate_due_notice", documentId: document.id });
+    setBusy(false);
+    if (result.ok) { setMessage(t("Nouvel avis créé aux montants actuels.", "New notice created with the current amounts.")); router.refresh(); return; }
+    const code = typeof result.body.error === "string" ? result.body.error : "";
+    setMessage(code === "due_not_payable" ? t("Cette échéance est soldée ou annulée : aucun nouvel avis n’est nécessaire.", "This due is settled or cancelled: no new notice is needed.") : t("L’avis n’a pas pu être régénéré.", "The notice could not be regenerated."));
+  }
+
   function onSendClick() {
     // Portes explicites côté client (§9-§10) : on n'appelle le serveur que
     // lorsque l'envoi a une chance raisonnable d'aboutir. Le serveur revérifie
@@ -266,6 +277,7 @@ function DocumentRow({ document, canShare, emailDeliveryEnabled }: {
       </> : null}
       {canShare && reviewStatus === "approved" ? <button className="button button--secondary" disabled={busy || document.status === "invalidated"} onClick={onSendClick} type="button"><Send size={15} />{busy ? t("Envoi…", "Sending…") : t("Envoyer par email", "Send by email")}</button> : null}
       {canShare && reviewStatus === "approved" ? <ManualWhatsAppButton disabled={busy || document.status !== "ready"} documentId={document.id} /> : null}
+      {canShare && document.type === "due_notice" && document.status !== "invalidated" ? <button className="button button--secondary" disabled={busy} onClick={() => void regenerateNotice()} type="button"><RefreshCw size={15} />{t("Régénérer l’avis", "Regenerate notice")}</button> : null}
     </div>
     {previewOpen ? <DocumentPreviewDrawer actions={canShare && reviewStatus === "approved" ? <>
         <button className="button button--secondary" disabled={busy || document.status === "invalidated"} onClick={onSendClick} type="button"><Send size={15} />{t("E-mail", "Email")}</button>

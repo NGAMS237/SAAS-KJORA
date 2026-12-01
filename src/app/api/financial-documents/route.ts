@@ -99,6 +99,20 @@ export async function POST(request: NextRequest) {
     return applyAuthState(NextResponse.json({ result: result.data }));
   }
 
+  if (input.action === "regenerate_due_notice") {
+    if (!authorization.capabilities.includes("receipt.share")) return applyAuthState(NextResponse.json({ error: "forbidden" }, { status: 403 }));
+    const documentId = parseDocumentId(input.documentId);
+    if (!documentId) return applyAuthState(NextResponse.json({ error: "invalid_document" }, { status: 400 }));
+    const reason = typeof input.reason === "string" ? input.reason.trim().slice(0, 500) : null;
+    const result = await supabase.rpc("regenerate_due_notice", { target_document_id: documentId, target_reason: reason || null });
+    if (result.error) {
+      const message = result.error.message;
+      const error = message.includes("due_not_payable") ? "due_not_payable" : message.includes("invalid_document") ? "invalid_document" : message.includes("invalid_reason") ? "invalid_reason" : result.error.code === "42501" ? "forbidden" : "regenerate_failed";
+      return applyAuthState(NextResponse.json({ error }, { status: error === "forbidden" ? 403 : error === "regenerate_failed" ? 500 : 409 }));
+    }
+    return applyAuthState(NextResponse.json({ result: result.data }));
+  }
+
   if (input.action === "mark_notification_read" || input.action === "mark_notification_unread") {
     const notificationId = parseDocumentId(input.notificationId);
     if (!notificationId) return applyAuthState(NextResponse.json({ error: "invalid_notification" }, { status: 400 }));
