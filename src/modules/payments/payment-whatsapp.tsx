@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { Card } from "@/core/ui/ui";
+import { openWhatsApp } from "@/modules/communications/open-whatsapp";
 import { buildWhatsAppUrl } from "@/modules/communications/manual-whatsapp";
 import { normalizeTenantPhone } from "@/modules/communications/message-templates";
 import { buildPaymentReceiptMessage } from "./receipt-message";
@@ -74,7 +75,7 @@ export function PaymentWhatsAppCard({ payment, methodLabel, phone, civility, rec
 
   function send() {
     setInfo(null);
-    if (whatsapp) window.open(whatsapp, "_blank", "noopener,noreferrer");
+    if (whatsapp) openWhatsApp(whatsapp);
   }
 
   return (

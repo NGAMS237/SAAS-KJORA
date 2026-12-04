@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { CheckCircle2, ExternalLink, Loader2, MessageCircle, Mail, Copy } from "lucide-react";
 import { SideDrawer } from "@/core/ui/side-drawer";
 import { buildWhatsAppUrl } from "@/modules/communications/manual-whatsapp";
+import { openWhatsApp } from "@/modules/communications/open-whatsapp";
 import { buildMailtoUrl, formatXaf, normalizeTenantPhone } from "@/modules/communications/message-templates";
 import { buildReminder, defaultReminderTemplate, isPaymentRecordedPath, type ReminderTemplateKey } from "./reminder";
 
@@ -59,7 +60,7 @@ function ReminderPanel({ target }: { target: ReminderTarget }) {
   // WhatsApp s'ouvre toujours sur le bon numéro avec le message prérempli (pas de feuille de partage).
   function sendWithWhatsApp() {
     setShareMessage(null);
-    if (whatsapp) window.open(whatsapp, "_blank", "noopener,noreferrer");
+    if (whatsapp) openWhatsApp(whatsapp);
   }
 
   return (
