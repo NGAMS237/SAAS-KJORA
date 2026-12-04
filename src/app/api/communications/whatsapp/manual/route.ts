@@ -24,14 +24,15 @@ export async function POST(request: Request) {
   // Reçus et quittances : page « Mes reçus » du portail ; avis et états de compte : page « Mes loyers ».
   const portalPath = context.documentType === "payment_receipt" || context.documentType === "rent_receipt" ? "/portal/recus/" : "/portal/loyers/";
   let portalUrl = `${getPublicRequestOrigin(request)}${portalPath}`;
+  let pdfLink = false;
   // Si le locataire a un lien direct actif, on envoie CE lien (à jour) : un clic suffit, sans mot de passe.
   const secret = portalLinkSecret(process.env);
   if (secret) {
     const direct = await supabase.rpc("get_document_direct_link_data", { target_document_id: body.documentId });
     const link = direct.data as { accessId?: string; generation?: number } | null;
-    if (!direct.error && link?.accessId && Number.isInteger(link.generation)) portalUrl = portalLinkUrl(getPublicRequestOrigin(request), buildPortalLinkToken(secret, link.accessId, Number(link.generation)));
+    if (!direct.error && link?.accessId && Number.isInteger(link.generation)) { portalUrl = portalLinkUrl(getPublicRequestOrigin(request), buildPortalLinkToken(secret, link.accessId, Number(link.generation)), body.documentId); pdfLink = true; }
   }
-  const message = buildManualWhatsAppMessage(context, portalUrl, { withPdf: body.withPdf === true });
+  const message = buildManualWhatsAppMessage(context, portalUrl, { withPdf: body.withPdf === true, pdfLink });
   const url = buildWhatsAppUrl(context.phoneE164, message);
   if (!url) return privateResponse({ error: "handoff_unavailable" }, { status: 409 });
   return privateResponse({ url, message, notice: context.language === "en" ? "WhatsApp was opened. KJORA cannot confirm that the message was sent." : "WhatsApp a été ouvert. KJORA ne peut pas confirmer que le message a été envoyé." });

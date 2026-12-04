@@ -113,7 +113,7 @@ function rentAdapter(supabase: SupabaseClient): QueueAdapter<ClaimedDelivery> {
         const link = await supabase.rpc("portal_direct_link_for_tenant", { target_organization_id: document.organizationId, target_tenant_id: document.tenantId });
         const data = link.data as { accessId?: string; generation?: number } | null;
         if (!link.error && data?.accessId && Number.isInteger(data.generation)) {
-          portalUrl = portalLinkUrl("https://kjorapp.com", buildPortalLinkToken(linkSecret, data.accessId, Number(data.generation)));
+          portalUrl = portalLinkUrl("https://kjorapp.com", buildPortalLinkToken(linkSecret, data.accessId, Number(data.generation)), document.id);
         }
       }
       const email = rentDeliveryEmail(document, { templateKey: delivery.row.template_key, ownerCopy: delivery.row.is_owner_copy, portalUrl });
