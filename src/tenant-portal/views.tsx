@@ -4,6 +4,7 @@ import { Badge, Card, EmptyState, PageHeader } from "@/core/ui/ui";
 import { NotificationSoundToggle } from "@/core/notifications/notification-sound";
 import { PinSecurityPanel } from "@/core/security/pin-controls";
 import type { PortalDocument, PortalDue, PortalHome, PortalLease, PortalPayment } from "@/tenant-portal/model";
+import { summarizePortalBalance } from "@/tenant-portal/balance";
 import { PortalWhatsAppPreferences } from "@/tenant-portal/whatsapp-preferences";
 
 type Language = "fr" | "en";
@@ -35,30 +36,39 @@ function selectedLease(home: PortalHome, requested?: string) {
 export function PortalLeaseSelector({ home, language, selected, destination = "/portal" }: { home: PortalHome; language: Language; selected: PortalLease | null; destination?: string }) {
   if (home.leases.length < 2) return null;
   return <Card className="portal-lease-selector"><span>{copy(language, "Location affichée", "Selected lease")}</span><div>
-    {home.leases.map((lease) => <Link className={lease.id === selected?.id ? "is-active" : ""} href={`${destination}?lease=${lease.id}`} key={lease.id}>{lease.unitLabel}<small>{lease.propertyName}</small></Link>)}
+    {home.leases.map((lease) => <Link className={lease.id === selected?.id ? "is-active" : ""} href={`${destination}?lease=${lease.id}`} key={lease.id}>{lease.unitLabel}<small>{lease.propertyName}{lease.status === "ended" ? ` · ${copy(language, "Ancienne location", "Past lease")}` : ""}</small></Link>)}
   </div></Card>;
 }
 
-export function PortalHomeView({ home, language, requestedLease }: { home: PortalHome; language: Language; requestedLease?: string }) {
+export function PortalHomeView({ dues, home, language, payments, requestedLease, today }: { dues: PortalDue[]; home: PortalHome; language: Language; payments: PortalPayment[]; requestedLease?: string; today: string }) {
   const lease = selectedLease(home, requestedLease);
   if (!lease) return <div className="page-stack portal-page"><PageHeader eyebrow={copy(language, "Espace locataire", "Tenant space")} title={copy(language, "Bienvenue", "Welcome")} description={home.organizationName} /><Card><EmptyState icon={Home} title={copy(language, "Aucune location autorisée", "No authorized lease")} description={copy(language, "Contactez votre gestionnaire si une location devrait apparaître.", "Contact your manager if a lease should appear.")} /></Card></div>;
-  const next = lease.nextDue;
+  const balance = summarizePortalBalance(dues, today);
+  const lastPayments = payments.filter((payment) => payment.status === "confirmed").slice(0, 3);
+  const upToDate = balance.dueNowXaf === 0;
   return <div className="page-stack portal-page">
     <PageHeader eyebrow={copy(language, "Mon espace", "My space")} title={copy(language, `Bienvenue, ${home.tenantName}`, `Welcome, ${home.tenantName}`)} description={`${lease.propertyName} · ${lease.unitLabel}`} />
     <PortalLeaseSelector home={home} language={language} selected={lease} />
     <Card className="portal-balance-card signature-surface signature-surface--left">
-      <p className="eyebrow">{copy(language, "Solde actuel", "Current balance")}</p>
-      <div className="portal-balance-card__amount"><strong>{money(next?.remainingXaf ?? 0, home.currencyCode)}</strong><span>{copy(language, "restant à payer", "remaining to pay")}</span></div>
-      <p className="portal-balance-card__deadline">{next ? copy(language, `À régler avant le ${date(next.dueDate, language)}`, `Due by ${date(next.dueDate, language)}`) : copy(language, "Aucune échéance à régler", "No payment due")}</p>
-      {next ? status(next.status, language) : <Badge tone="success">{copy(language, "À jour", "Up to date")}</Badge>}
+      <p className="eyebrow">{copy(language, "Solde dû", "Balance due")}</p>
+      <div className="portal-balance-card__amount"><strong>{money(balance.dueNowXaf, home.currencyCode)}</strong><span>{upToDate ? copy(language, "rien à payer aujourd’hui", "nothing to pay today") : copy(language, "à payer maintenant", "to pay now")}</span></div>
+      {balance.upcomingXaf > 0 ? <p className="portal-balance-card__deadline">{copy(language, `+ ${money(balance.upcomingXaf, home.currencyCode)} à venir${balance.upcomingDate ? ` le ${date(balance.upcomingDate, language)}` : ""}`, `+ ${money(balance.upcomingXaf, home.currencyCode)} upcoming${balance.upcomingDate ? ` on ${date(balance.upcomingDate, language)}` : ""}`)}</p> : null}
+      {upToDate ? <Badge tone="success">{copy(language, "À jour", "Up to date")}</Badge> : <Badge tone="danger">{copy(language, `${balance.overdueCount} échéance(s) à régler`, `${balance.overdueCount} due(s) to settle`)}</Badge>}
     </Card>
     <div className="kpi-grid kpi-grid--portal">
-      <Card><span>{copy(language, "Total", "Total")}</span><strong className="financial-value">{money(next?.totalXaf ?? 0, home.currencyCode)}</strong></Card>
-      <Card><span>{copy(language, "Crédit appliqué", "Credit applied")}</span><strong className="financial-value">{money(next?.creditAppliedXaf ?? 0, home.currencyCode)}</strong></Card>
-      <Card><span>{copy(language, "Paiements reçus", "Payments received")}</span><strong className="financial-value">{money(next?.paymentsReceivedXaf ?? 0, home.currencyCode)}</strong></Card>
+      <Card><span>{copy(language, "À venir", "Upcoming")}</span><strong className="financial-value">{money(balance.upcomingXaf, home.currencyCode)}</strong></Card>
       <Card><span>{copy(language, "Crédit disponible", "Available credit")}</span><strong className="financial-value">{money(home.availableCreditXaf, home.currencyCode)}</strong></Card>
     </div>
-    <Card className="portal-home-card"><span className="portal-home-card__icon"><Home size={22} /></span><div><p className="eyebrow">{copy(language, lease.status === "active" ? "Mon logement" : "Ancienne location", lease.status === "active" ? "My home" : "Past lease")}</p><h2>{lease.unitLabel}</h2><p>{lease.propertyName} · {lease.propertyLocality}</p></div>{status(lease.status, language)}<Link className="button button--secondary" href={`/portal/loyers?lease=${lease.id}`}>{copy(language, "Voir mes loyers", "View rent")}<ChevronRight size={16} /></Link></Card>
+    <Card className="portal-detail-card"><div className="section-heading"><div><p className="eyebrow">{copy(language, "Détail", "Details")}</p><h2>{copy(language, "Ce qu’il reste à payer", "What is left to pay")}</h2></div><CalendarDays size={21} /></div>
+      {balance.open.length ? <div className="demo-list">{balance.open.map((due) => <div className="demo-list-row" key={due.dueId}><span className="demo-list-row__icon"><CalendarDays size={18} /></span><div><strong>{money(due.remainingXaf, home.currencyCode)}</strong><span>{due.kind === "deposit" ? copy(language, "Dépôt de garantie", "Security deposit") : `${date(due.periodStart, language)} → ${date(due.periodEnd, language)}`}</span><small>{copy(language, `Avant le ${date(due.dueDate, language)}`, `Due by ${date(due.dueDate, language)}`)}{due.paymentsReceivedXaf + due.creditAppliedXaf > 0 ? copy(language, ` · déjà réglé ${money(due.paymentsReceivedXaf + due.creditAppliedXaf, home.currencyCode)} sur ${money(due.totalXaf, home.currencyCode)}`, ` · already paid ${money(due.paymentsReceivedXaf + due.creditAppliedXaf, home.currencyCode)} of ${money(due.totalXaf, home.currencyCode)}`) : ""}</small></div>{status(due.dueDate <= today ? (due.status === "partially_paid" ? "partially_paid" : "overdue") : "upcoming", language)}</div>)}</div>
+        : <EmptyState icon={ShieldCheck} title={copy(language, "Tout est réglé", "Everything is paid")} description={copy(language, "Aucune échéance n’est en attente pour cette location.", "No due is pending for this lease.")} />}
+    </Card>
+    <Card className="portal-detail-card"><div className="section-heading"><div><p className="eyebrow">{copy(language, "Historique", "History")}</p><h2>{copy(language, "Derniers paiements", "Latest payments")}</h2></div><WalletCards size={21} /></div>
+      {lastPayments.length ? <div className="demo-list">{lastPayments.map((payment) => <div className="demo-list-row" key={payment.paymentId}><span className="demo-list-row__icon"><CreditCard size={18} /></span><div><strong>{money(payment.amountXaf, home.currencyCode)}</strong><span>{date(payment.paymentDate, language)} · {payment.reference}</span></div>{status(payment.status, language)}</div>)}</div>
+        : <EmptyState icon={WalletCards} title={copy(language, "Aucun paiement", "No payment")} description={copy(language, "Aucun paiement confirmé n’est disponible.", "No confirmed payment is available.")} />}
+      <div className="demo-form-actions"><Link className="button button--secondary" href={`/portal/loyers?lease=${lease.id}`}>{copy(language, "Voir toutes mes échéances", "See all my dues")}<ChevronRight size={16} /></Link><Link className="button button--secondary" href="/portal/recus">{copy(language, "Mes avis et reçus (PDF)", "My notices and receipts (PDF)")}<ChevronRight size={16} /></Link></div>
+    </Card>
+    <Card className="portal-home-card"><span className="portal-home-card__icon"><Home size={22} /></span><div><p className="eyebrow">{copy(language, lease.status === "active" ? "Mon logement" : "Ancienne location", lease.status === "active" ? "My home" : "Past lease")}</p><h2>{lease.unitLabel}</h2><p>{lease.propertyName} · {lease.propertyLocality}</p></div>{status(lease.status, language)}</Card>
   </div>;
 }
 
